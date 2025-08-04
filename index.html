@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reconocimiento de Dígitos - ML</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tensorflow/4.10.0/tf.min.js"></script>
+    <!-- Enlace a los estilos CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Reconocimiento de Dígitos</h1>
+            <p>Entrena tu propio modelo de inteligencia artificial para reconocer números escritos a mano</p>
+        </div>
+
+        <div class="cards-container">
+            <!-- Card 1: Entrenamiento -->
+            <div class="card">
+                <h2>📚 Entrenamiento del Modelo</h2>
+                
+                <div class="digit-selector">
+                    <button class="digit-btn selected" data-digit="0">0</button>
+                    <button class="digit-btn" data-digit="1">1</button>
+                    <button class="digit-btn" data-digit="2">2</button>
+                    <button class="digit-btn" data-digit="3">3</button>
+                    <button class="digit-btn" data-digit="4">4</button>
+                    <button class="digit-btn" data-digit="5">5</button>
+                    <button class="digit-btn" data-digit="6">6</button>
+                    <button class="digit-btn" data-digit="7">7</button>
+                    <button class="digit-btn" data-digit="8">8</button>
+                    <button class="digit-btn" data-digit="9">9</button>
+                </div>
+
+                <div class="canvas-container">
+                    <canvas id="trainingCanvas" width="200" height="200"></canvas>
+                </div>
+
+                <div class="controls">
+                    <button class="btn btn-success" onclick="addTrainingSample()">Agregar Muestra</button>
+                    <button class="btn btn-secondary" onclick="clearCanvas('trainingCanvas')">Limpiar</button>
+                </div>
+
+                <div class="stats">
+                    <div>Muestras recolectadas: <span id="sampleCount">0</span></div>
+                    <div>Dígito seleccionado: <span id="selectedDigit">0</span></div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="trainModel()" id="trainBtn">Entrenar Modelo</button>
+                </div>
+
+                <div class="training-progress" id="trainingProgress" style="display: none;">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+            </div>
+
+            <!-- Card 2: Predicción -->
+            <div class="card">
+                <h2>🎯 Prueba del Modelo</h2>
+
+                <div class="canvas-container">
+                    <canvas id="predictionCanvas" width="200" height="200"></canvas>
+                </div>
+
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="predict()">Predecir</button>
+                    <button class="btn btn-secondary" onclick="clearCanvas('predictionCanvas')">Limpiar</button>
+                </div>
+
+                <div class="prediction-result" id="predictionResult">
+                    Dibuja un número y presiona "Predecir"
+                </div>
+
+                <div class="confidence-bars" id="confidenceBars">
+                    <!-- Se generarán dinámicamente -->
+                </div>
+            </div>
+
+            <!-- Card 3: Información del Modelo -->
+            <div class="card">
+                <h2>📊 Estado del Modelo</h2>
+
+                <div class="stats">
+                    <div>Estado: <span id="modelStatus">No entrenado</span></div>
+                    <div>Épocas: <span id="epochs">0</span></div>
+                    <div>Precisión: <span id="accuracy">N/A</span></div>
+                    <div>Pérdida: <span id="loss">N/A</span></div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn btn-danger" onclick="resetModel()">Reiniciar Modelo</button>
+                    <button class="btn btn-success" onclick="downloadModel()">Descargar Modelo</button>
+                </div>
+
+                <div style="margin-top: 20px; font-size: 14px; color: #666;">
+                    <h3>💡 Instrucciones:</h3>
+                    <ol style="text-align: left; margin-left: 20px;">
+                        <li>Selecciona un dígito (0-9)</li>
+                        <li>Dibuja el número en el canvas</li>
+                        <li>Agrega varias muestras de cada dígito</li>
+                        <li>Entrena el modelo</li>
+                        <li>Prueba el modelo en la segunda tarjeta</li>
+                    </ol>
+                </div>
+            </div> 
+            <!-- Card: Detalles de Capas -->
+            <div class="card">
+                <h2>📊 Detalles de Capas</h2>
+                
+                <div id="layerDetails">
+                    <div class="layer-info">
+                        <span><strong>Entrada:</strong> 28×28×1</span>
+                        <span>784 neuronas</span>
+                    </div>
+                    <div class="layer-info">
+                        <span><strong>Flatten:</strong> Aplanamiento</span>
+                        <span>784 → 784</span>
+                    </div>
+                    <div class="layer-info">
+                        <span><strong>Dense 1:</strong> Totalmente conectada</span>
+                        <span>784 → 128 (ReLU)</span>
+                    </div>
+                    <div class="layer-info">
+                        <span><strong>Dropout 1:</strong> Regularización</span>
+                        <span>Rate: 0.2</span>
+                    </div>
+                    <div class="layer-info">
+                        <span><strong>Dense 2:</strong> Totalmente conectada</span>
+                        <span>128 → 64 (ReLU)</span>
+                    </div>
+                    <div class="layer-info">
+                        <span><strong>Dropout 2:</strong> Regularización</span>
+                        <span>Rate: 0.2</span>
+                    </div>
+                    <div class="layer-info">
+                        <span><strong>Salida:</strong> Clasificación</span>
+                        <span>64 → 10 (Softmax)</span>
+                    </div>
+                </div>
+
+                <div class="formula-container">
+                    <div class="formula-title">🧮 Fórmulas Clave:</div>
+                    <div class="formula">
+<strong>ReLU:</strong> f(x) = max(0, x)
+
+<strong>Softmax:</strong> σ(z)ᵢ = e^(zᵢ) / Σⱼ e^(zⱼ)
+
+<strong>Pérdida (Cross-entropy):</strong>
+L = -Σᵢ yᵢ log(ŷᵢ)
+
+<strong>Neurona:</strong> y = σ(Σᵢ wᵢxᵢ + b)
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Métricas en Tiempo Real -->
+            <div class="card">
+                <h2>📈 Métricas en Tiempo Real</h2>
+                
+                <div class="model-stats">
+                    <div class="stat-item">
+                        <span class="stat-value" id="currentAccuracy">95.2%</span>
+                        <span class="stat-label">Precisión Actual</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="currentLoss">0.045</span>
+                        <span class="stat-label">Pérdida Actual</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="learningRate">0.001</span>
+                        <span class="stat-label">Tasa de Aprendizaje</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="batchSize">32</span>
+                        <span class="stat-label">Tamaño de Lote</span>
+                    </div>
+                </div>
+
+                <div class="formula-container">
+                    <div class="formula-title">⚡ Flujo de Datos:</div>
+                    <div class="formula">
+                        <strong>1. Entrada:</strong> Imagen 28×28 → Vector 784×1
+
+                        <strong>2. Propagación:</strong>
+                        Input → Dense(128) → Dropout(0.2) → 
+                        Dense(64) → Dropout(0.2) → Dense(10)
+
+                        <strong>3. Activación:</strong> Softmax → Probabilidades
+
+                        <strong>4. Predicción:</strong> argmax(probabilidades)
+
+                        <strong>5. Optimización:</strong> Adam optimizer
+                        β₁ = 0.9, β₂ = 0.999, ε = 1e-7
+                                            </div>
+                    </div>
+
+                    <div class="controls">
+                        <button class="btn btn-primary" onclick="showWeights()">Ver Pesos</button>
+                        <button class="btn btn-primary" onclick="showGradients()">Ver Gradientes</button>
+                    </div>
+             </div>
+           </div>
+            <!-- Flujo de Explicación -->
+        <div class="explanation-flow">
+            <div class="step-card">
+                <div class="step-title">1️⃣ Tu Dibujo</div>
+                <div class="step-content">
+                    Dibujas un "2" en el canvas
+                    <div style="font-size: 3rem; margin: 10px 0;">✏️</div>
+                    28×28 píxeles
+                </div>
+            </div>
+            
+            <div class="arrow">→</div>
+            
+            <div class="step-card">
+                <div class="step-title">2️⃣ Conversión</div>
+                <div class="step-content">
+                    Se convierte en números
+                    <div class="formula-box">
+                        [0.8, 0.9, 0.1, ...]<br>
+                        784 valores
+                    </div>
+                </div>
+            </div>
+            
+            <div class="arrow">→</div>
+            
+            <div class="step-card">
+                <div class="step-title">3️⃣ Fórmulas</div>
+                <div class="step-content">
+                    Aplicación matemática
+                    <div class="formula-box">
+                        y = ReLU(Σwᵢxᵢ + b)<br>
+                        σ(z) = e^z / Σe^z
+                    </div>
+                </div>
+            </div>
+            
+            <div class="arrow">→</div>
+            
+            <div class="step-card">
+                <div class="step-title">4️⃣ Resultado</div>
+                <div class="step-content">
+                    Predicción final
+                    <div style="background: #667eea; color: white; padding: 10px; border-radius: 8px; margin: 10px 0;">
+                        "2" → 99.9%
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ejemplo Detallado -->
+        <div class="example-section">
+            <h2 style="text-align: center; color: #333; margin-bottom: 30px;">
+                📊 Ejemplo Paso a Paso
+            </h2>
+            
+            <div class="example-grid">
+                <div>
+                    <h3>🎨 Entrada Visual</h3>
+                    <p>Tu dibujo del número "2":</p>
+                    <div class="pixel-grid" id="pixelGrid">
+                        <!-- Se genera dinámicamente -->
+                    </div>
+                    <p><small>Ejemplo simplificado 8×8 (real es 28×28)</small></p>
+                </div>
+                
+                <div>
+                    <h3>🔢 Procesamiento Matemático</h3>
+                    <div class="calculation-steps">
+                        <div class="step">
+                            <strong>Paso 1:</strong> Normalización<br>
+                            <code>pixel_value / 255.0</code>
+                        </div>
+                        <div class="step">
+                            <strong>Paso 2:</strong> Multiplicación por pesos<br>
+                            <code>Σ(peso × píxel)</code>
+                        </div>
+                        <div class="step">
+                            <strong>Paso 3:</strong> Activación ReLU<br>
+                            <code>max(0, valor)</code>
+                        </div>
+                        <div class="step">
+                            <strong>Paso 4:</strong> Softmax final<br>
+                            <code>probabilidades 0-100%</code>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="text-align: center; margin: 20px 0;">📈 Resultado de las Fórmulas:</h3>
+            <div id="resultBars">
+                <!-- Se genera dinámicamente -->
+            </div>
+        </div>
+
+        <!-- Demo Interactivo -->
+        <div class="interactive-demo">
+            <h3>🎮 Demo Interactivo</h3>
+            <p>Ve cómo las fórmulas transforman diferentes entradas:</p>
+            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 15px 0;">
+                <button class="btn" onclick="simulateNumber(0)">Simular "0"</button>
+                <button class="btn" onclick="simulateNumber(1)">Simular "1"</button>
+                <button class="btn" onclick="simulateNumber(2)">Simular "2"</button>
+                <button class="btn" onclick="simulateNumber(3)">Simular "3"</button>
+                <button class="btn" onclick="simulateNumber(4)">Simular "4"</button>
+                <button class="btn" onclick="simulateNumber(5)">Simular "5"</button>
+                <button class="btn" onclick="simulateNumber(6)">Simular "6"</button>
+                <button class="btn" onclick="simulateNumber(7)">Simular "7"</button>
+                <button class="btn" onclick="simulateNumber(8)">Simular "8"</button>
+                <button class="btn" onclick="simulateNumber(9)">Simular "9"</button>
+            </div>
+            <button class="btn" onclick="resetDemo()" style="background: linear-gradient(45deg, #ff6b6b, #ee5a24); margin-top: 10px;">🔄 Limpiar</button>
+        </div>
+
+        <!-- Comunicación Clara -->
+        <div class="example-section">
+            <h2 style="text-align: center; color: #333; margin-bottom: 20px;">
+                💬 Cómo Comunicarlo
+            </h2>
+            
+            <div style="font-size: 18px; line-height: 1.8; color: #555;">
+                <p><strong>🎯 Explicación Simple:</strong></p>
+                <blockquote style="border-left: 4px solid #667eea; margin: 20px 0; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                    "Cada vez que dibujas, tu trazo se convierte en 784 números. Esos números pasan por las fórmulas matemáticas que ves a la derecha (ReLU, Softmax, etc.), y el resultado final son las barras de confianza que aparecen abajo. 
+                    <br><br>
+                    Por ejemplo: tu '2' → 784 números → fórmulas → 99.9% confianza en que es un '2'"
+                </blockquote>
+
+                <p><strong>🔗 La Conexión:</strong></p>
+                <ul style="margin: 20px 0; padding-left: 30px;">
+                    <li><strong>ReLU</strong> → Decide qué información es importante de tu dibujo</li>
+                    <li><strong>Softmax</strong> → Convierte números en porcentajes (las barras)</li>
+                    <li><strong>Cross-entropy</strong> → Mide qué tan "equivocado" está el modelo</li>
+                    <li><strong>Adam optimizer</strong> → Mejora las predicciones con cada entrenamiento</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    </div>           
+        </div>
+
+    </div>
+   <script src="js/script.js"></script>
+</body>
+</html>
